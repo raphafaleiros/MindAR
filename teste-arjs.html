@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Teste AR.js - Chaveiros RA</title>
+
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+
+    #aviso-topo {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+      z-index: 99998;
+      text-align: center;
+      width: 85%;
+      max-width: 340px;
+      pointer-events: none;
+    }
+
+    #botao-som {
+      position: fixed;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      border: 2px solid #f59e0b;
+      padding: 12px 24px;
+      border-radius: 25px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      z-index: 99998;
+    }
+  </style>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
+    const pastaBase = `./${modeloSlug}`;
+    const caminhoGlb = `${pastaBase}/modelo.glb`;
+    const caminhoMusica = `${pastaBase}/musica.mp3`;
+
+    function normalizarVetor3(valor, fallback) {
+      if (!valor) return fallback;
+      const limpo = String(valor).trim();
+      if (/^-?\d+(\.\d+)?\$/.test(limpo)) {
+        return `${limpo} ${limpo} ${limpo}`;
+      }
+      const partes = limpo.split(/[\s,]+/).filter(Boolean);
+      if (partes.length === 3 && partes.every((p) => !Number.isNaN(Number(p)))) {
+        return `${partes[0]} ${partes[1]} ${partes[2]}`;
+      }
+      return fallback;
+    }
+
+    AFRAME.registerComponent('animador-glb', {
+      init: function () {
+        this.mixer = null;
+        this.el.addEventListener('model-loaded', (e) => {
+          const model = e.detail.model;
+          const clips = model && model.animations ? model.animations : [];
+          if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
+            this.mixer = new THREE.AnimationMixer(model);
+            clips.forEach((clip) => {
+              const action = this.mixer.clipAction(clip);
+              action.reset();
+              action.setLoop(THREE.LoopRepeat, Infinity);
+              action.play();
+            });
+          }
+        });
+      },
+      tick: function (time, delta) {
+        if (this.mixer && delta) {
+          this.mixer.update(delta / 1000);
+        }
+      }
+    });
+
+    AFRAME.registerComponent('detector-hiro', {
+      init: function () {
+        const aviso = document.getElementById('aviso-topo');
+        this.el.addEventListener('markerFound', () => {
+          if (aviso) aviso.innerText = 'Marcador HIRO encontrado!';
+        });
+        this.el.addEventListener('markerLost', () => {
+          if (aviso) aviso.innerText = 'Aponte a câmera para o marcador HIRO.';
+        });
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const modeloEl = document.getElementById('modelo-chaveiro');
+      const avisoEl = document.getElementById('aviso-topo');
+
+      if (modeloEl) {
+        modeloEl.setAttribute('src', caminhoGlb);
+        modeloEl.addEventListener('model-error', () => {
+          if (avisoEl) avisoEl.innerText = `Erro ao carregar ${caminhoGlb}`;
+        });
+      }
+
+      const musica = new Audio(caminhoMusica);
+      musica.addEventListener('error', () => {
+        musica.src = './musica-padrao.mp3';
+      });
+
+      window.tocarMusica = function () {
+        musica.loop = true;
+        musica.play().catch(() => {});
+        const btn = document.getElementById('botao-som');
+        if (btn) btn.style.display = 'none';
+      };
+
+      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({}))
+        .then((config) => {
+          const cfg = config || {};
+          const escala = normalizarVetor3(params.get('escala'), normalizarVetor3(cfg.escala, '0.5 0.5 0.5'));
+          const rotacao = normalizarVetor3(params.get('rotacao'), normalizarVetor3(cfg.rotacao, '0 0 0'));
+          const posicao = normalizarVetor3(params.get('posicao'), normalizarVetor3(cfg.posicao, '0 0 0'));
+
+          if (modeloEl) {
+            modeloEl.setAttribute('scale', escala);
+            modeloEl.setAttribute('rotation', rotacao);
+            modeloEl.setAttribute('position', posicao);
+          }
+        });
+    });
+  </script>
+</head>
+<body>
+
+  <div id="aviso-topo">Aponte a câmera para o marcador HIRO.</div>
+
+  <a-scene
+    embedded
+    arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono;"
+    renderer="logarithmicDepthBuffer: true; alpha: true;"
+    vr-mode-ui="enabled: false">
+
+    <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
+    <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
+
+    <a-marker preset="hiro" detector-hiro>
+      <a-gltf-model
+        id="modelo-chaveiro"
+        scale="0.5
