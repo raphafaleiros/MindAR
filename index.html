@@ -65,16 +65,33 @@
       cursor: pointer;
       z-index: 99998;
     }
+
+    #badge-versao {
+      position: fixed;
+      bottom: 8px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: monospace;
+      z-index: 99999;
+      pointer-events: none;
+    }
   </style>
 
   <script>
+    const VERSAO_CODIGO = 'v1.04';
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'mosaico-bebe').replace(/[^a-zA-Z0-9_-]/g, '');
+    let cameraPronta = false;
 
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
       const limpo = String(valor).trim();
-      if (/^-?\d+(\.\d+)?$/.test(limpo)) {
+      if (/^-?\d+(\.\d+)?\$/.test(limpo)) {
         return `${limpo} ${limpo} ${limpo}`;
       }
       const partes = limpo.split(/[\s,]+/).filter(Boolean);
@@ -130,6 +147,13 @@
         </a-scene>
       `;
 
+      setTimeout(function () {
+        const aviso = document.getElementById('aviso-topo');
+        if (!cameraPronta && aviso && aviso.innerText === 'Ligando câmera...') {
+          aviso.innerText = 'Câmera não respondeu. Verifique permissão, targets.mind ou teste no celular.';
+        }
+      }, 7000);
+
       const modeloEl = document.getElementById('modelo-chaveiro');
       if (modeloEl) {
         modeloEl.addEventListener('model-error', function () {
@@ -179,6 +203,7 @@
         const cena = this.el;
 
         cena.addEventListener('arReady', function () {
+          cameraPronta = true;
           aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
         });
 
@@ -201,24 +226,7 @@
     });
 
     window.addEventListener('DOMContentLoaded', function () {
-      fetch(`./${modeloSlug}/config.json`, { cache: 'no-store' })
-        .then(function (res) {
-          return res.ok ? res.json() : {};
-        })
-        .catch(function () {
-          return {};
-        })
-        .then(function (config) {
-          criarCenaAR(config || {});
-        });
-    });
-  </script>
-</head>
-<body>
-
-  <div id="aviso-topo">Ligando câmera...</div>
-  <div id="container-cena"></div>
-  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
-
-</body>
-</html>
+      const badge = document.getElementById('badge-versao');
+      if (badge) {
+        badge.innerText = VERSAO_CODIGO;
+      }
