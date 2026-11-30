@@ -70,7 +70,6 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'mosaico-bebe').replace(/[^a-zA-Z0-9_-]/g, '');
-    let cameraPronta = false;
 
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
@@ -131,13 +130,6 @@
         </a-scene>
       `;
 
-      setTimeout(function () {
-        const aviso = document.getElementById('aviso-topo');
-        if (!cameraPronta && aviso && aviso.innerText === 'Ligando câmera...') {
-          aviso.innerText = 'Câmera não respondeu. Verifique permissão, targets.mind ou teste no celular.';
-        }
-      }, 7000);
-
       const modeloEl = document.getElementById('modelo-chaveiro');
       if (modeloEl) {
         modeloEl.addEventListener('model-error', function () {
@@ -187,7 +179,6 @@
         const cena = this.el;
 
         cena.addEventListener('arReady', function () {
-          cameraPronta = true;
           aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
         });
 
