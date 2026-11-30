@@ -1,43 +1,64 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chaveiro AR</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Prateleira 3D - Chaveiros RA</title>
+
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: sans-serif; }
+    #aviso-topo {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85); color: #fff; padding: 10px 18px;
+      border-radius: 20px; font-size: 13px; font-weight: bold;
+      z-index: 99998; text-align: center; width: 85%; max-width: 340px;
+      pointer-events: none;
+    }
+    #botao-som {
+      position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; border: 2px solid #f59e0b;
+      padding: 12px 24px; border-radius: 25px; font-size: 15px; font-weight: bold;
+      cursor: pointer; z-index: 99998;
+    }
   </style>
 </head>
 <body>
-  <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: yes; uiLoading: yes;"
-    color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights"
-    vr-mode-ui="enabled: false"
-    device-orientation-permission-ui="enabled: false">
 
-    <a-assets>
-      <!-- Troque pelo nome do seu arquivo 3D (formato .glb) -->
-      <a-asset-item id="modelo" src="./modelo.glb"></a-asset-item>
-    </a-assets>
+  <div id="aviso-topo">Ligando câmera...</div>
+  <button id="botao-som" onclick="tocarMusica()">🔊 Ativar Música</button>
 
-    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <script>
+    // Parâmetros da URL: ?modelo=grinch&alvo=0&escala=1.4
+    const params = new URLSearchParams(window.location.search);
+    const slug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
+    const alvo = parseInt(params.get('alvo'), 10) || 0;
+    const escalaParam = (params.get('escala') || '1.4').replace(/,/g, ' ').trim();
+    const escala = escalaParam.includes(' ') ? escalaParam : `${escalaParam} ${escalaParam} ${escalaParam}`;
 
-    <a-entity light="type: ambient; intensity: 1"></a-entity>
-    <a-entity light="type: directional; intensity: 1.5" position="1 2 1"></a-entity>
+    // A cena é criada aqui para já nascer com a pasta/alvo/escala certos
+    document.body.insertAdjacentHTML('beforeend', `
+      <a-scene id="cena-ar"
+        mindar-image="imageTargetSrc: ./${slug}/targets.mind; autoStart: true; uiScanning: yes; uiLoading: no;"
+        color-space="sRGB"
+        renderer="colorManagement: true"
+        vr-mode-ui="enabled: false"
+        device-orientation-permission-ui="enabled: false">
 
-    <!-- targetIndex 0 = primeira imagem usada para gerar o targets.mind -->
-    <a-entity mindar-image-target="targetIndex: 0">
-      <a-gltf-model
-        src="#modelo"
-        position="0 0 0"
-        rotation="0 0 0"
-        scale="0.5 0.5 0.5"
-        animation-mixer>
-      </a-gltf-model>
-    </a-entity>
-  </a-scene>
-</body>
-</html>
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+        <a-entity light="type: ambient; color: #ffffff; intensity: 1.2"></a-entity>
+        <a-entity light="type: directional; color: #ffffff; intensity: 1.5" position="1 2 3"></a-entity>
+
+        <!-- O modelo PRECISA ficar dentro do alvo, senão nunca aparece -->
+        <a-entity id="alvo-chaveiro" mindar-image-target="targetIndex: ${alvo}">
+          <a-gltf-model id="modelo-chaveiro"
+            src="./${slug}/modelo.glb"
+            scale="${escala}"
+            rotation="90 0 0"
+            position="0 0 0"
+            animation-mixer>
+          </a-gltf-model>
+        </a-entity>
