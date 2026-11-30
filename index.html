@@ -80,6 +80,7 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
+    let arIniciadoComSucesso = false;
 
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
@@ -124,6 +125,7 @@
         const cena = this.el;
 
         cena.addEventListener('arReady', () => {
+          arIniciadoComSucesso = true;
           aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
         });
 
@@ -189,10 +191,6 @@
       const modeloEl = document.getElementById('modelo-chaveiro');
       const avisoEl = document.getElementById('aviso-topo');
 
-      // Define o .mind imediatamente antes do A-Frame inicializar a cena
-      cenaEl.setAttribute('mindar-image', `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`);
-
-      // Aplica parâmetros imediatos da URL (se houver)
       if (params.get('escala')) modeloEl.setAttribute('scale', normalizarVetor3(params.get('escala'), '0.5 0.5 0.5'));
       if (params.get('rotacao')) modeloEl.setAttribute('rotation', normalizarVetor3(params.get('rotacao'), '90 0 0'));
       if (params.get('posicao')) modeloEl.setAttribute('position', normalizarVetor3(params.get('posicao'), '0 0 0'));
@@ -207,7 +205,27 @@
         avisoEl.innerText = `Erro ao ler modelo 3D: ${msg}`;
       });
 
-      // Carrega o config.json em paralelo para aplicar ajustes salvos da subpasta
+      function ativarMindAR() {
+        if (cenaEl.hasAttribute('mindar-image')) return;
+        cenaEl.setAttribute(
+          'mindar-image',
+          `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`
+        );
+      }
+
+      if (cenaEl.hasLoaded) {
+        ativarMindAR();
+      } else {
+        cenaEl.addEventListener('loaded', ativarMindAR, { once: true });
+        setTimeout(ativarMindAR, 1500);
+      }
+
+      setTimeout(() => {
+        if (!arIniciadoComSucesso && avisoEl.innerText === 'Ligando câmera...') {
+          avisoEl.innerText = 'Verifique a permissão da câmera, o arquivo targets.mind ou abra no navegador do celular.';
+        }
+      }, 8000);
+
       fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : {}))
         .catch(() => ({}))
