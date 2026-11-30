@@ -32,7 +32,7 @@
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
     const alvoIndex = Math.max(0, parseInt(params.get('alvo') || '0', 10) || 0);
-    const escalaParam = params.get('escala') || '0.8';
+    const escalaParam = params.get('escala') || '1.4';
     const escalaFinal = escalaParam.includes(' ') || escalaParam.includes(',')
       ? escalaParam.replace(/,/g, ' ').trim()
       : `${escalaParam} ${escalaParam} ${escalaParam}`;
@@ -85,7 +85,6 @@
   <div id="aviso-topo">Ligando câmera...</div>
   <button id="botao-som" onclick="tocarMusica()">🔊 Ativar Música</button>
 
-  <!-- Cena escrita diretamente no HTML (sem innerHTML) para o motor de leitura conectar na hora -->
   <a-scene
     id="cena-ar"
     controlador-ra
@@ -100,11 +99,12 @@
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
+    <!-- Tag obrigatória para o MindAR rastrear o alvo e exibir o modelo -->
     
       <a-gltf-model
         id="modelo-chaveiro"
         src="./grinch/modelo.glb"
-        scale="0.8 0.8 0.8"
+        scale="1.4 1.4 1.4"
         rotation="90 0 0"
         position="0 0 0"
         animador-glb>
@@ -113,7 +113,6 @@
   </a-scene>
 
   <script>
-    // Ajusta dinamicamente caso você passe outro ?modelo= na URL
     const cena = document.getElementById('cena-ar');
     const alvoEl = document.getElementById('alvo-chaveiro');
     const modeloEl = document.getElementById('modelo-chaveiro');
