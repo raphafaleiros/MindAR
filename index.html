@@ -74,68 +74,69 @@
       return fallback;
     }
 
-    AFRAME.registerComponent('animador-glb', {
-      init: function () {
-        this.mixer = null;
-        this.el.addEventListener('model-loaded', (e) => {
-          const model = e.detail.model;
-          const clips = model && model.animations ? model.animations : [];
-          if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
-            this.mixer = new THREE.AnimationMixer(model);
-            clips.forEach((clip) => {
-              const action = this.mixer.clipAction(clip);
-              action.reset();
-              action.setLoop(THREE.LoopRepeat, Infinity);
-              action.play();
-            });
+    if (window.AFRAME) {
+      AFRAME.registerComponent('animador-glb', {
+        init: function () {
+          this.mixer = null;
+          this.el.addEventListener('model-loaded', (e) => {
+            const model = e.detail.model;
+            const clips = model && model.animations ? model.animations : [];
+            if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
+              this.mixer = new THREE.AnimationMixer(model);
+              clips.forEach((clip) => {
+                const action = this.mixer.clipAction(clip);
+                action.reset();
+                action.setLoop(THREE.LoopRepeat, Infinity);
+                action.play();
+              });
+            }
+          });
+        },
+        tick: function (time, delta) {
+          if (this.mixer && delta) {
+            this.mixer.update(delta / 1000);
           }
-        });
-      },
-      tick: function (time, delta) {
-        if (this.mixer && delta) {
-          this.mixer.update(delta / 1000);
         }
-      }
-    });
+      });
 
-    AFRAME.registerComponent('controlador-chaveiro', {
-      init: function () {
-        const aviso = document.getElementById('aviso-topo');
-        const cena = this.el;
+      AFRAME.registerComponent('controlador-chaveiro', {
+        init: function () {
+          const aviso = document.getElementById('aviso-topo');
+          const cena = this.el;
 
-        cena.addEventListener('arReady', () => {
-          aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
-        });
+          cena.addEventListener('arReady', () => {
+            if (aviso) aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
+          });
 
-        cena.addEventListener('arError', () => {
-          aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
-        });
-      }
-    });
+          cena.addEventListener('arError', () => {
+            if (aviso) aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
+          });
+        }
+      });
 
-    AFRAME.registerComponent('detector-estampa', {
-      init: function () {
-        const aviso = document.getElementById('aviso-topo');
-        this.el.addEventListener('targetFound', () => {
-          aviso.innerText = 'Estampa reconhecida!';
-        });
-        this.el.addEventListener('targetLost', () => {
-          aviso.innerText = 'Aponte a câmera para a estampa do chaveiro.';
-        });
-      }
-    });
+      AFRAME.registerComponent('detector-estampa', {
+        init: function () {
+          const aviso = document.getElementById('aviso-topo');
+          this.el.addEventListener('targetFound', () => {
+            if (aviso) aviso.innerText = 'Estampa reconhecida!';
+          });
+          this.el.addEventListener('targetLost', () => {
+            if (aviso) aviso.innerText = 'Aponte a câmera para a estampa do chaveiro.';
+          });
+        }
+      });
+    }
 
     window.addEventListener('DOMContentLoaded', () => {
-      const cenaEl = document.getElementById('cena-ar');
+      const avisoEl = document.getElementById('aviso-topo');
       const alvoEl = document.getElementById('alvo-chaveiro');
       const modeloEl = document.getElementById('modelo-chaveiro');
-      const avisoEl = document.getElementById('aviso-topo');
 
-      if (cenaEl) {
-        cenaEl.setAttribute(
-          'mindar-image',
-          `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`
-        );
+      if (!window.AFRAME || !AFRAME.components['mindar-image']) {
+        if (avisoEl) {
+          avisoEl.innerText = 'Falha ao carregar aframe.min.js ou mindar-image-aframe.prod.js.';
+        }
+        return;
       }
 
       if (modeloEl) {
@@ -191,6 +192,7 @@
 
   <a-scene
     id="cena-ar"
+    mindar-image="imageTargetSrc: ./grinch/targets.mind; autoStart: true; uiScanning: yes; uiLoading: no;"
     controlador-chaveiro
     color-space="sRGB"
     renderer="colorManagement: true"
