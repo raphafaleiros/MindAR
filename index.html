@@ -31,7 +31,7 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
-    const alvoIndex = Math.max(0, parseInt(params.get('alvo') || '0', 10) || 0);
+    const alvoParam = params.get('alvo');
     const escalaParam = params.get('escala') || '1.4';
     const escalaFinal = escalaParam.includes(' ') || escalaParam.includes(',')
       ? escalaParam.replace(/,/g, ' ').trim()
@@ -99,7 +99,6 @@
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- Tag obrigatória para o MindAR rastrear o alvo e exibir o modelo -->
     
       <a-gltf-model
         id="modelo-chaveiro"
@@ -121,7 +120,12 @@
       cena.setAttribute('mindar-image', `imageTargetSrc: ./${modeloSlug}/targets.mind; autoStart: true; uiScanning: yes; uiLoading: no;`);
       modeloEl.setAttribute('src', `./${modeloSlug}/modelo.glb`);
     }
-    alvoEl.setAttribute('mindar-image-target', `targetIndex: ${alvoIndex}`);
+    
+    // Só altera o alvo se você passar ?alvo=1 explicitamente na URL
+    if (alvoParam !== null) {
+      alvoEl.setAttribute('mindar-image-target', `targetIndex: ${parseInt(alvoParam, 10) || 0}`);
+    }
+    
     modeloEl.setAttribute('scale', escalaFinal);
 
     const musica = new Audio(`./${modeloSlug}/musica.mp3`);
