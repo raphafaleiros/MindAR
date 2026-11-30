@@ -9,25 +9,27 @@
   <script src="./mindar-image-aframe.prod.js"></script>
 
   <style>
-    html, body, #container-cena, a-scene {
+    html, body {
       margin: 0;
       padding: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      position: relative;
       background: #000000;
       font-family: sans-serif;
     }
 
-    video, canvas.a-canvas {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      object-fit: cover !important;
-      z-index: 1;
+    #container-cena, a-scene {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    a-scene canvas.a-canvas {
+      background: transparent !important;
     }
 
     #aviso-topo {
@@ -72,7 +74,7 @@
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
       const limpo = String(valor).trim();
-      if (/^-?\d+(\.\d+)?\$/.test(limpo)) {
+      if (/^-?\d+(\.\d+)?$/.test(limpo)) {
         return `${limpo} ${limpo} ${limpo}`;
       }
       const partes = limpo.split(/[\s,]+/).filter(Boolean);
@@ -106,7 +108,7 @@
           controlador-chaveiro
           mindar-image="imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;"
           color-space="sRGB"
-          renderer="colorManagement: true"
+          renderer="alpha: true; colorManagement: true"
           vr-mode-ui="enabled: false"
           device-orientation-permission-ui="enabled: false">
 
@@ -131,4 +133,92 @@
       const modeloEl = document.getElementById('modelo-chaveiro');
       if (modeloEl) {
         modeloEl.addEventListener('model-error', function () {
-          document.getElementById('aviso-topo
+          document.getElementById('aviso-topo').innerText = `Erro ao carregar ${caminhoGlb}`;
+        });
+      }
+
+      const musica = new Audio(caminhoMusica);
+      musica.addEventListener('error', function () {
+        musica.src = './musica-padrao.mp3';
+      });
+
+      window.tocarMusica = function () {
+        musica.loop = true;
+        musica.play().catch(function () {});
+        document.getElementById('botao-som').style.display = 'none';
+      };
+    }
+
+    AFRAME.registerComponent('animador-glb', {
+      init: function () {
+        this.mixer = null;
+        this.el.addEventListener('model-loaded', function (e) {
+          const model = e.detail.model;
+          const clips = model && model.animations ? model.animations : [];
+          if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
+            this.mixer = new THREE.AnimationMixer(model);
+            clips.forEach(function (clip) {
+              const action = this.mixer.clipAction(clip);
+              action.reset();
+              action.setLoop(THREE.LoopRepeat, Infinity);
+              action.play();
+            }.bind(this));
+          }
+        }.bind(this));
+      },
+      tick: function (time, delta) {
+        if (this.mixer && delta) {
+          this.mixer.update(delta / 1000);
+        }
+      }
+    });
+
+    AFRAME.registerComponent('controlador-chaveiro', {
+      init: function () {
+        const aviso = document.getElementById('aviso-topo');
+        const cena = this.el;
+
+        cena.addEventListener('arReady', function () {
+          aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
+        });
+
+        cena.addEventListener('arError', function () {
+          aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
+        });
+      }
+    });
+
+    AFRAME.registerComponent('detector-estampa', {
+      init: function () {
+        const aviso = document.getElementById('aviso-topo');
+        this.el.addEventListener('targetFound', function () {
+          aviso.innerText = 'Estampa reconhecida!';
+        });
+        this.el.addEventListener('targetLost', function () {
+          aviso.innerText = 'Aponte a câmera para a estampa do chaveiro.';
+        });
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', function () {
+      fetch(`./${modeloSlug}/config.json`, { cache: 'no-store' })
+        .then(function (res) {
+          return res.ok ? res.json() : {};
+        })
+        .catch(function () {
+          return {};
+        })
+        .then(function (config) {
+          criarCenaAR(config || {});
+        });
+    });
+  </script>
+</head>
+<body>
+
+  <div id="aviso-topo">Ligando câmera...</div>
+  <div id="container-cena"></div>
+  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
+
+</body>
+</html>
