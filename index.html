@@ -84,7 +84,7 @@
   </style>
 
   <script>
-    const VERSAO_CODIGO = 'v1.05';
+    const VERSAO_CODIGO = 'v1.06';
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'mosaico-bebe').replace(/[^a-zA-Z0-9_-]/g, '');
     let cameraPronta = false;
@@ -119,12 +119,17 @@
         : (typeof alvoConfig === 'number' && !Number.isNaN(alvoConfig) ? alvoConfig : 0);
       const targetIndex = Math.max(0, alvoBruto);
 
+      const minCF = typeof config.filterMinCF === 'number' ? config.filterMinCF : 0.0005;
+      const beta = typeof config.filterBeta === 'number' ? config.filterBeta : 0.005;
+      const warmup = typeof config.warmupTolerance === 'number' ? config.warmupTolerance : 3;
+      const miss = typeof config.missTolerance === 'number' ? config.missTolerance : 6;
+
       const containerCena = document.getElementById('container-cena');
       containerCena.innerHTML = `
         <a-scene
           id="cena-ar"
           controlador-chaveiro
-          mindar-image="imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;"
+          mindar-image="imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no; filterMinCF: ${minCF}; filterBeta: ${beta}; warmupTolerance: ${warmup}; missTolerance: ${miss};"
           color-space="sRGB"
           renderer="alpha: true; colorManagement: true"
           vr-mode-ui="enabled: false"
@@ -250,7 +255,7 @@
   <div id="aviso-topo">Ligando câmera...</div>
   <div id="container-cena"></div>
   <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
-  <div id="badge-versao">v1.05</div>
+  <div id="badge-versao">v1.06</div>
 
 </body>
 </html>
