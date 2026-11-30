@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Prateleira 3D - Chaveiros RA</title>
+  <title>Prateleira 3D - Chaveiros</title>
 
   <script src="./aframe.min.js"></script>
 
@@ -14,7 +14,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: transparent !important;
+      background: #000000;
       font-family: sans-serif;
     }
 
@@ -28,17 +28,7 @@
       z-index: -1 !important;
     }
 
-    a-scene {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 10 !important;
-      background: transparent !important;
-      transform: translateZ(0);
-    }
-
+    a-scene,
     a-scene canvas,
     .a-canvas {
       position: fixed !important;
@@ -102,7 +92,7 @@
   </style>
 
   <script>
-    const VERSAO_CODIGO = 'v1.10';
+    const VERSAO_CODIGO = 'v1.12';
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
     const pastaBase = `./${modeloSlug}`;
@@ -112,7 +102,7 @@
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
       const limpo = String(valor).trim();
-      if (/^-?\d+(\.\d+)?\$/.test(limpo)) {
+      if (/^-?\d+(\.\d+)?$/.test(limpo)) {
         return `${limpo} ${limpo} ${limpo}`;
       }
       const partes = limpo.split(/[\s,]+/).filter(Boolean);
@@ -127,9 +117,38 @@
       if (partes.length !== 3 || partes.some(Number.isNaN)) {
         return '0 -0.2 -2';
       }
-      // Se z estiver em 0 ou positivo, o modelo fica em cima/atrás da câmera
       const zSeguro = partes[2] >= -0.3 ? -2 : partes[2];
       return `${partes[0]} ${partes[1]} ${zSeguro}`;
+    }
+
+    async function iniciarCameraSegura(videoEl, cenaEl, avisoEl) {
+      const mediaDevices = navigator && navigator.mediaDevices ? navigator.mediaDevices : null;
+      if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+        if (avisoEl) avisoEl.innerText = 'Câmera indisponível neste navegador (modelo 3D ativo).';
+        return;
+      }
+
+      let stream = null;
+      try {
+        stream = await mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+      } catch (_) {
+        stream = await mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
+      }
+
+      if (!videoEl || !stream) return;
+      videoEl.srcObject = stream;
+      await videoEl.play().catch(() => {});
+
+      if (cenaEl && cenaEl.renderer) {
+        cenaEl.renderer.setClearColor(0x000000, 0);
+      }
+      if (avisoEl) avisoEl.innerText = 'Arraste para girar o modelo 3D.';
     }
 
     AFRAME.registerComponent('animador-glb', {
@@ -197,7 +216,6 @@
           }
         });
 
-      // Girar o modelo arrastando o dedo na tela
       document.addEventListener('touchstart', (e) => {
         if (e.target && e.target.id === 'botao-som') return;
         if (e.touches.length === 1) {
@@ -224,18 +242,11 @@
       }, { passive: true });
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
-        videoEl.srcObject = stream;
-        await videoEl.play();
-        if (cenaEl && cenaEl.renderer) {
-          cenaEl.renderer.setClearColor(0x000000, 0);
-        }
-        if (avisoEl) avisoEl.innerText = 'Câmera aberta! Arraste para girar o modelo.';
+        await iniciarCameraSegura(videoEl, cenaEl, avisoEl);
       } catch (err) {
-        if (avisoEl) avisoEl.innerText = `Erro na câmera: ${err.name || err.message || err}`;
+        if (avisoEl) {
+          avisoEl.innerText = `Câmera bloqueada (${err && err.name ? err.name : 'sem acesso'}) — modelo 3D na tela.`;
+        }
       }
 
       const musica = new Audio(caminhoMusica);
@@ -254,5 +265,30 @@
 </head>
 <body>
 
-  <div id="aviso-topo">Abrindo câmera...</div>
-  <video id="video-camera
+  <div id="aviso-topo">Carregando...</div>
+  <video id="video-camera" playsinline autoplay muted></video>
+
+  <a-scene
+    renderer="alpha: true; colorManagement: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
+    <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
+
+    <a-gltf-model
+      id="modelo-chaveiro"
+      position="0 -0.2 -2"
+      scale="0.4 0.4 0.4"
+      rotation="0 0 0"
+      animador-glb>
+    </a-gltf-model>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  </a-scene>
+
+  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
+  <div id="badge-versao">v1.12</div>
+
+</body>
+</html>
