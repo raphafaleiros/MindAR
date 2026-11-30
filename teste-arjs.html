@@ -22,21 +22,22 @@
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
+      width: 100vw !important;
+      height: 100vh !important;
       object-fit: cover !important;
-      z-index: 1 !important;
+      z-index: -1 !important;
     }
 
     a-scene {
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
+      width: 100vw !important;
+      height: 100vh !important;
       z-index: 10 !important;
       background: transparent !important;
       pointer-events: none;
+      transform: translateZ(0);
     }
 
     a-scene canvas,
@@ -44,10 +45,11 @@
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
+      width: 100vw !important;
+      height: 100vh !important;
       z-index: 10 !important;
       background: transparent !important;
+      transform: translateZ(0);
     }
 
     #aviso-topo {
@@ -135,16 +137,28 @@
       const modeloEl = document.getElementById('modelo-chaveiro');
       const cenaEl = document.querySelector('a-scene');
 
-      if (cenaEl && cenaEl.renderer) {
-        cenaEl.renderer.setClearColor(0x000000, 0);
-      }
-
       if (modeloEl) {
         modeloEl.setAttribute('src', caminhoGlb);
         modeloEl.addEventListener('model-error', () => {
           if (avisoEl) avisoEl.innerText = `Erro ao carregar ${caminhoGlb}`;
         });
       }
+
+      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({}))
+        .then((config) => {
+          const cfg = config || {};
+          const escala = normalizarVetor3(params.get('escala'), normalizarVetor3(cfg.escala, '0.4 0.4 0.4'));
+          const rotacao = normalizarVetor3(params.get('rotacao'), normalizarVetor3(cfg.rotacao, '0 0 0'));
+
+          if (modeloEl) {
+            modeloEl.setAttribute('scale', escala);
+            modeloEl.setAttribute('rotation', rotacao);
+            // Mantém sempre à frente da câmera (-2 no eixo Z) para não sumir em 0 0 0
+            modeloEl.setAttribute('position', '0 -0.2 -2');
+          }
+        });
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -153,6 +167,9 @@
         });
         videoEl.srcObject = stream;
         await videoEl.play();
+        if (cenaEl && cenaEl.renderer) {
+          cenaEl.renderer.setClearColor(0x000000, 0);
+        }
         if (avisoEl) avisoEl.innerText = 'Câmera aberta! Modelo 3D na tela.';
       } catch (err) {
         if (avisoEl) avisoEl.innerText = `Erro na câmera: ${err.name || err.message || err}`;
@@ -169,22 +186,6 @@
         const btn = document.getElementById('botao-som');
         if (btn) btn.style.display = 'none';
       };
-
-      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : {}))
-        .catch(() => ({}))
-        .then((config) => {
-          const cfg = config || {};
-          const escala = normalizarVetor3(params.get('escala'), normalizarVetor3(cfg.escala, '0.4 0.4 0.4'));
-          const rotacao = normalizarVetor3(params.get('rotacao'), normalizarVetor3(cfg.rotacao, '0 0 0'));
-          const posicao = normalizarVetor3(params.get('posicao'), normalizarVetor3(cfg.posicao, '0 -0.2 -2'));
-
-          if (modeloEl) {
-            modeloEl.setAttribute('scale', escala);
-            modeloEl.setAttribute('rotation', rotacao);
-            modeloEl.setAttribute('position', posicao);
-          }
-        });
     });
   </script>
 </head>
