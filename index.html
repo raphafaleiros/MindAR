@@ -15,31 +15,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: transparent;
       font-family: sans-serif;
-    }
-
-    a-scene {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-    }
-
-    a-scene canvas.a-canvas {
-      background: transparent !important;
-    }
-
-    video {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: cover !important;
-      z-index: 1 !important;
     }
 
     #aviso-topo {
@@ -80,7 +56,10 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
-    let arIniciadoComSucesso = false;
+    const pastaBase = `./${modeloSlug}`;
+    const caminhoMind = `${pastaBase}/targets.mind`;
+    const caminhoGlb = `${pastaBase}/modelo.glb`;
+    const caminhoMusica = `${pastaBase}/musica.mp3`;
 
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
@@ -125,13 +104,11 @@
         const cena = this.el;
 
         cena.addEventListener('arReady', () => {
-          arIniciadoComSucesso = true;
           aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
         });
 
-        cena.addEventListener('arError', (event) => {
-          const detalhe = event && event.detail && event.detail.error ? event.detail.error : '';
-          aviso.innerText = detalhe ? `Erro AR: ${detalhe}` : 'Erro ao carregar o alvo (.mind) ou abrir a câmera.';
+        cena.addEventListener('arError', () => {
+          aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
         });
       }
     });
@@ -147,6 +124,65 @@
         });
       }
     });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const cenaEl = document.getElementById('cena-ar');
+      const alvoEl = document.getElementById('alvo-chaveiro');
+      const modeloEl = document.getElementById('modelo-chaveiro');
+      const avisoEl = document.getElementById('aviso-topo');
+
+      if (cenaEl) {
+        cenaEl.setAttribute(
+          'mindar-image',
+          `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`
+        );
+      }
+
+      if (modeloEl) {
+        modeloEl.setAttribute('src', caminhoGlb);
+        modeloEl.addEventListener('model-error', () => {
+          if (avisoEl) avisoEl.innerText = `Erro ao carregar ${caminhoGlb}`;
+        });
+      }
+
+      const musica = new Audio(caminhoMusica);
+      musica.addEventListener('error', () => {
+        musica.src = './musica-padrao.mp3';
+      });
+
+      window.tocarMusica = function () {
+        musica.loop = true;
+        musica.play().catch(() => {});
+        const btn = document.getElementById('botao-som');
+        if (btn) btn.style.display = 'none';
+      };
+
+      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({}))
+        .then((config) => {
+          const cfg = config || {};
+          const escala = normalizarVetor3(params.get('escala'), normalizarVetor3(cfg.escala, '0.5 0.5 0.5'));
+          const rotacao = normalizarVetor3(params.get('rotacao'), normalizarVetor3(cfg.rotacao, '90 0 0'));
+          const posicao = normalizarVetor3(params.get('posicao'), normalizarVetor3(cfg.posicao, '0 0 0'));
+
+          if (modeloEl) {
+            modeloEl.setAttribute('scale', escala);
+            modeloEl.setAttribute('rotation', rotacao);
+            modeloEl.setAttribute('position', posicao);
+          }
+
+          const alvoUrl = params.get('alvo');
+          const alvoBruto = (alvoUrl !== null && !Number.isNaN(Number(alvoUrl)))
+            ? parseInt(alvoUrl, 10)
+            : (typeof cfg.alvo === 'number' && !Number.isNaN(cfg.alvo) ? cfg.alvo : 0);
+          const targetIndex = Math.max(0, alvoBruto);
+
+          if (alvoEl) {
+            alvoEl.setAttribute('mindar-image-target', `targetIndex: ${targetIndex}`);
+          }
+        });
+    });
   </script>
 </head>
 <body>
@@ -157,7 +193,7 @@
     id="cena-ar"
     controlador-chaveiro
     color-space="sRGB"
-    renderer="alpha: true; colorManagement: true"
+    renderer="colorManagement: true"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
@@ -177,86 +213,7 @@
     </a-entity>
   </a-scene>
 
-  <button id="botao-som">Ativar Música</button>
-
-  <script>
-    (function configurarCena() {
-      const pastaBase = `./${modeloSlug}`;
-      const caminhoMind = `${pastaBase}/targets.mind`;
-      const caminhoGlb = `${pastaBase}/modelo.glb`;
-      const caminhoMusica = `${pastaBase}/musica.mp3`;
-
-      const cenaEl = document.getElementById('cena-ar');
-      const alvoEl = document.getElementById('alvo-chaveiro');
-      const modeloEl = document.getElementById('modelo-chaveiro');
-      const avisoEl = document.getElementById('aviso-topo');
-
-      if (params.get('escala')) modeloEl.setAttribute('scale', normalizarVetor3(params.get('escala'), '0.5 0.5 0.5'));
-      if (params.get('rotacao')) modeloEl.setAttribute('rotation', normalizarVetor3(params.get('rotacao'), '90 0 0'));
-      if (params.get('posicao')) modeloEl.setAttribute('position', normalizarVetor3(params.get('posicao'), '0 0 0'));
-      if (params.get('alvo') !== null && !Number.isNaN(Number(params.get('alvo')))) {
-        alvoEl.setAttribute('mindar-image-target', `targetIndex: ${Math.max(0, parseInt(params.get('alvo'), 10))}`);
-      }
-
-      modeloEl.setAttribute('src', caminhoGlb);
-
-      modeloEl.addEventListener('model-error', (e) => {
-        const msg = e && e.detail && e.detail.src ? e.detail.src : caminhoGlb;
-        avisoEl.innerText = `Erro ao ler modelo 3D: ${msg}`;
-      });
-
-      function ativarMindAR() {
-        if (cenaEl.hasAttribute('mindar-image')) return;
-        cenaEl.setAttribute(
-          'mindar-image',
-          `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`
-        );
-      }
-
-      if (cenaEl.hasLoaded) {
-        ativarMindAR();
-      } else {
-        cenaEl.addEventListener('loaded', ativarMindAR, { once: true });
-        setTimeout(ativarMindAR, 1500);
-      }
-
-      setTimeout(() => {
-        if (!arIniciadoComSucesso && avisoEl.innerText === 'Ligando câmera...') {
-          avisoEl.innerText = 'Verifique a permissão da câmera, o arquivo targets.mind ou abra no navegador do celular.';
-        }
-      }, 8000);
-
-      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : {}))
-        .catch(() => ({}))
-        .then((config) => {
-          if (!config) return;
-          if (!params.get('escala') && config.escala) {
-            modeloEl.setAttribute('scale', normalizarVetor3(config.escala, '0.5 0.5 0.5'));
-          }
-          if (!params.get('rotacao') && config.rotacao) {
-            modeloEl.setAttribute('rotation', normalizarVetor3(config.rotacao, '90 0 0'));
-          }
-          if (!params.get('posicao') && config.posicao) {
-            modeloEl.setAttribute('position', normalizarVetor3(config.posicao, '0 0 0'));
-          }
-          if (params.get('alvo') === null && typeof config.alvo === 'number' && !Number.isNaN(config.alvo)) {
-            alvoEl.setAttribute('mindar-image-target', `targetIndex: ${Math.max(0, config.alvo)}`);
-          }
-        });
-
-      const musica = new Audio(caminhoMusica);
-      musica.addEventListener('error', () => {
-        musica.src = './musica-padrao.mp3';
-      });
-
-      document.getElementById('botao-som').addEventListener('click', () => {
-        musica.loop = true;
-        musica.play().catch(() => {});
-        document.getElementById('botao-som').style.display = 'none';
-      });
-    })();
-  </script>
+  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
 
 </body>
 </html>
