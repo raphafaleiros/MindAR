@@ -15,21 +15,31 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #000000;
+      background: transparent;
       font-family: sans-serif;
     }
 
-    #container-cena, a-scene {
+    a-scene {
       position: fixed;
       top: 0;
       left: 0;
       width: 100%;
       height: 100%;
-      overflow: hidden;
+      z-index: 2;
     }
 
     a-scene canvas.a-canvas {
       background: transparent !important;
+    }
+
+    video {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      z-index: 1 !important;
     }
 
     #aviso-topo {
@@ -69,7 +79,7 @@
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const modeloSlug = (params.get('modelo') || 'mosaico-bebe').replace(/[^a-zA-Z0-9_-]/g, '');
+    const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
 
     function normalizarVetor3(valor, fallback) {
       if (!valor) return fallback;
@@ -84,87 +94,22 @@
       return fallback;
     }
 
-    function criarCenaAR(config) {
-      const pastaBase = `./${modeloSlug}`;
-      const caminhoMind = `${pastaBase}/targets.mind`;
-      const caminhoGlb = `${pastaBase}/modelo.glb`;
-      const caminhoMusica = `${pastaBase}/musica.mp3`;
-
-      const escalaFinal = normalizarVetor3(params.get('escala'), normalizarVetor3(config.escala, '0.5 0.5 0.5'));
-      const rotacaoFinal = normalizarVetor3(params.get('rotacao'), normalizarVetor3(config.rotacao, '90 0 0'));
-      const posicaoFinal = normalizarVetor3(params.get('posicao'), normalizarVetor3(config.posicao, '0 0 0'));
-
-      const alvoUrl = params.get('alvo');
-      const alvoConfig = config.alvo;
-      const alvoBruto = (alvoUrl !== null && !Number.isNaN(Number(alvoUrl)))
-        ? parseInt(alvoUrl, 10)
-        : (typeof alvoConfig === 'number' && !Number.isNaN(alvoConfig) ? alvoConfig : 0);
-      const targetIndex = Math.max(0, alvoBruto);
-
-      const containerCena = document.getElementById('container-cena');
-      containerCena.innerHTML = `
-        <a-scene
-          id="cena-ar"
-          controlador-chaveiro
-          mindar-image="imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;"
-          color-space="sRGB"
-          renderer="alpha: true; colorManagement: true"
-          vr-mode-ui="enabled: false"
-          device-orientation-permission-ui="enabled: false">
-
-          <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
-          <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
-
-          <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-
-          <a-entity id="alvo-chaveiro" mindar-image-target="targetIndex: ${targetIndex}" detector-estampa>
-            <a-gltf-model
-              id="modelo-chaveiro"
-              src="${caminhoGlb}"
-              scale="${escalaFinal}"
-              rotation="${rotacaoFinal}"
-              position="${posicaoFinal}"
-              animador-glb>
-            </a-gltf-model>
-          </a-entity>
-        </a-scene>
-      `;
-
-      const modeloEl = document.getElementById('modelo-chaveiro');
-      if (modeloEl) {
-        modeloEl.addEventListener('model-error', function () {
-          document.getElementById('aviso-topo').innerText = `Erro ao carregar ${caminhoGlb}`;
-        });
-      }
-
-      const musica = new Audio(caminhoMusica);
-      musica.addEventListener('error', function () {
-        musica.src = './musica-padrao.mp3';
-      });
-
-      window.tocarMusica = function () {
-        musica.loop = true;
-        musica.play().catch(function () {});
-        document.getElementById('botao-som').style.display = 'none';
-      };
-    }
-
     AFRAME.registerComponent('animador-glb', {
       init: function () {
         this.mixer = null;
-        this.el.addEventListener('model-loaded', function (e) {
+        this.el.addEventListener('model-loaded', (e) => {
           const model = e.detail.model;
           const clips = model && model.animations ? model.animations : [];
           if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
             this.mixer = new THREE.AnimationMixer(model);
-            clips.forEach(function (clip) {
+            clips.forEach((clip) => {
               const action = this.mixer.clipAction(clip);
               action.reset();
               action.setLoop(THREE.LoopRepeat, Infinity);
               action.play();
-            }.bind(this));
+            });
           }
-        }.bind(this));
+        });
       },
       tick: function (time, delta) {
         if (this.mixer && delta) {
@@ -178,12 +123,13 @@
         const aviso = document.getElementById('aviso-topo');
         const cena = this.el;
 
-        cena.addEventListener('arReady', function () {
+        cena.addEventListener('arReady', () => {
           aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
         });
 
-        cena.addEventListener('arError', function () {
-          aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
+        cena.addEventListener('arError', (event) => {
+          const detalhe = event && event.detail && event.detail.error ? event.detail.error : '';
+          aviso.innerText = detalhe ? `Erro AR: ${detalhe}` : 'Erro ao carregar o alvo (.mind) ou abrir a câmera.';
         });
       }
     });
@@ -191,34 +137,108 @@
     AFRAME.registerComponent('detector-estampa', {
       init: function () {
         const aviso = document.getElementById('aviso-topo');
-        this.el.addEventListener('targetFound', function () {
+        this.el.addEventListener('targetFound', () => {
           aviso.innerText = 'Estampa reconhecida!';
         });
-        this.el.addEventListener('targetLost', function () {
+        this.el.addEventListener('targetLost', () => {
           aviso.innerText = 'Aponte a câmera para a estampa do chaveiro.';
         });
       }
-    });
-
-    window.addEventListener('DOMContentLoaded', function () {
-      fetch(`./${modeloSlug}/config.json`, { cache: 'no-store' })
-        .then(function (res) {
-          return res.ok ? res.json() : {};
-        })
-        .catch(function () {
-          return {};
-        })
-        .then(function (config) {
-          criarCenaAR(config || {});
-        });
     });
   </script>
 </head>
 <body>
 
   <div id="aviso-topo">Ligando câmera...</div>
-  <div id="container-cena"></div>
-  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
+
+  <a-scene
+    id="cena-ar"
+    controlador-chaveiro
+    color-space="sRGB"
+    renderer="alpha: true; colorManagement: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
+    <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="alvo-chaveiro" mindar-image-target="targetIndex: 0" detector-estampa>
+      <a-gltf-model
+        id="modelo-chaveiro"
+        scale="0.5 0.5 0.5"
+        rotation="90 0 0"
+        position="0 0 0"
+        animador-glb>
+      </a-gltf-model>
+    </a-entity>
+  </a-scene>
+
+  <button id="botao-som">Ativar Música</button>
+
+  <script>
+    (function configurarCena() {
+      const pastaBase = `./${modeloSlug}`;
+      const caminhoMind = `${pastaBase}/targets.mind`;
+      const caminhoGlb = `${pastaBase}/modelo.glb`;
+      const caminhoMusica = `${pastaBase}/musica.mp3`;
+
+      const cenaEl = document.getElementById('cena-ar');
+      const alvoEl = document.getElementById('alvo-chaveiro');
+      const modeloEl = document.getElementById('modelo-chaveiro');
+      const avisoEl = document.getElementById('aviso-topo');
+
+      // Define o .mind imediatamente antes do A-Frame inicializar a cena
+      cenaEl.setAttribute('mindar-image', `imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;`);
+
+      // Aplica parâmetros imediatos da URL (se houver)
+      if (params.get('escala')) modeloEl.setAttribute('scale', normalizarVetor3(params.get('escala'), '0.5 0.5 0.5'));
+      if (params.get('rotacao')) modeloEl.setAttribute('rotation', normalizarVetor3(params.get('rotacao'), '90 0 0'));
+      if (params.get('posicao')) modeloEl.setAttribute('position', normalizarVetor3(params.get('posicao'), '0 0 0'));
+      if (params.get('alvo') !== null && !Number.isNaN(Number(params.get('alvo')))) {
+        alvoEl.setAttribute('mindar-image-target', `targetIndex: ${Math.max(0, parseInt(params.get('alvo'), 10))}`);
+      }
+
+      modeloEl.setAttribute('src', caminhoGlb);
+
+      modeloEl.addEventListener('model-error', (e) => {
+        const msg = e && e.detail && e.detail.src ? e.detail.src : caminhoGlb;
+        avisoEl.innerText = `Erro ao ler modelo 3D: ${msg}`;
+      });
+
+      // Carrega o config.json em paralelo para aplicar ajustes salvos da subpasta
+      fetch(`${pastaBase}/config.json`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({}))
+        .then((config) => {
+          if (!config) return;
+          if (!params.get('escala') && config.escala) {
+            modeloEl.setAttribute('scale', normalizarVetor3(config.escala, '0.5 0.5 0.5'));
+          }
+          if (!params.get('rotacao') && config.rotacao) {
+            modeloEl.setAttribute('rotation', normalizarVetor3(config.rotacao, '90 0 0'));
+          }
+          if (!params.get('posicao') && config.posicao) {
+            modeloEl.setAttribute('position', normalizarVetor3(config.posicao, '0 0 0'));
+          }
+          if (params.get('alvo') === null && typeof config.alvo === 'number' && !Number.isNaN(config.alvo)) {
+            alvoEl.setAttribute('mindar-image-target', `targetIndex: ${Math.max(0, config.alvo)}`);
+          }
+        });
+
+      const musica = new Audio(caminhoMusica);
+      musica.addEventListener('error', () => {
+        musica.src = './musica-padrao.mp3';
+      });
+
+      document.getElementById('botao-som').addEventListener('click', () => {
+        musica.loop = true;
+        musica.play().catch(() => {});
+        document.getElementById('botao-som').style.display = 'none';
+      });
+    })();
+  </script>
 
 </body>
 </html>
