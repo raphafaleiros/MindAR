@@ -10,239 +10,59 @@
 
   <style>
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: transparent !important;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       font-family: sans-serif;
     }
-
-    #container-cena, a-scene {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    /* Garante que o vídeo da câmera nunca fique tampado pelo fundo */
-    video {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: cover !important;
-      z-index: -1 !important;
-    }
-
-    a-scene canvas.a-canvas {
-      background: transparent !important;
-    }
-
     #aviso-topo {
-      position: fixed;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.85);
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 20px;
-      font-size: 13px;
-      font-weight: bold;
-      z-index: 99998;
-      text-align: center;
-      width: 85%;
-      max-width: 340px;
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85); color: #fff; padding: 10px 18px;
+      border-radius: 20px; font-size: 13px; font-weight: bold;
+      z-index: 99998; text-align: center; width: 85%; max-width: 340px;
       pointer-events: none;
     }
-
-    /* Botão de resgate que só aparece se o celular bloquear o início automático */
-    #botao-destravar {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: #16a34a;
-      color: #fff;
-      border: 3px solid #f59e0b;
-      padding: 16px 28px;
-      border-radius: 30px;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-      z-index: 99999;
-      display: none;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-    }
-
     #botao-som {
-      position: fixed;
-      bottom: 25px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      color: #fff;
-      border: 2px solid #f59e0b;
-      padding: 12px 24px;
-      border-radius: 25px;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      z-index: 99998;
+      position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; border: 2px solid #f59e0b;
+      padding: 12px 24px; border-radius: 25px; font-size: 15px; font-weight: bold;
+      cursor: pointer; z-index: 99998;
     }
   </style>
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const modeloSlug = (params.get('modelo') || 'mosaico-bebe').replace(/[^a-zA-Z0-9_-]/g, '');
-    let cameraPronta = false;
-
-    function normalizarVetor3(valor, fallback) {
-      if (!valor) return fallback;
-      const limpo = String(valor).trim();
-      if (/^-?\d+(\.\d+)?$/.test(limpo)) {
-        return `${limpo} ${limpo} ${limpo}`;
-      }
-      const partes = limpo.split(/[\s,]+/).filter(Boolean);
-      if (partes.length === 3 && partes.every((p) => !Number.isNaN(Number(p)))) {
-        return `${partes[0]} ${partes[1]} ${partes[2]}`;
-      }
-      return fallback;
-    }
-
-    function criarCenaAR(config) {
-      const pastaBase = `./${modeloSlug}`;
-      const caminhoMind = `${pastaBase}/targets.mind`;
-      const caminhoGlb = `${pastaBase}/modelo.glb`;
-      const caminhoMusica = `${pastaBase}/musica.mp3`;
-
-      const escalaFinal = normalizarVetor3(params.get('escala'), normalizarVetor3(config.escala, '0.5 0.5 0.5'));
-      const rotacaoFinal = normalizarVetor3(params.get('rotacao'), normalizarVetor3(config.rotacao, '90 0 0'));
-      const posicaoFinal = normalizarVetor3(params.get('posicao'), normalizarVetor3(config.posicao, '0 0 0'));
-
-      const alvoUrl = params.get('alvo');
-      const alvoConfig = config.alvo;
-      const alvoBruto = (alvoUrl !== null && !Number.isNaN(Number(alvoUrl)))
-        ? parseInt(alvoUrl, 10)
-        : (typeof alvoConfig === 'number' && !Number.isNaN(alvoConfig) ? alvoConfig : 0);
-      const targetIndex = Math.max(0, alvoBruto);
-
-      const containerCena = document.getElementById('container-cena');
-      containerCena.innerHTML = `
-        <a-scene
-          id="cena-ar"
-          controlador-chaveiro
-          mindar-image="imageTargetSrc: ${caminhoMind}; autoStart: true; uiScanning: yes; uiLoading: no;"
-          color-space="sRGB"
-          renderer="alpha: true; colorManagement: true"
-          vr-mode-ui="enabled: false"
-          device-orientation-permission-ui="enabled: false">
-
-          <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
-          <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
-
-          <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-
-          
-            <a-gltf-model
-              id="modelo-chaveiro"
-              src="${caminhoGlb}"
-              scale="${escalaFinal}"
-              rotation="${rotacaoFinal}"
-              position="${posicaoFinal}"
-              animador-glb>
-            </a-gltf-model>
-          
-        </a-scene>
-      `;
-
-      const modeloEl = document.getElementById('modelo-chaveiro');
-      if (modeloEl) {
-        modeloEl.addEventListener('model-error', function () {
-          document.getElementById('aviso-topo').innerText = `Erro ao carregar ${caminhoGlb}`;
-        });
-      }
-
-      const musica = new Audio(caminhoMusica);
-      musica.addEventListener('error', function () {
-        musica.src = './musica-padrao.mp3';
-      });
-
-      window.tocarMusica = function () {
-        musica.loop = true;
-        musica.play().catch(function () {});
-        document.getElementById('botao-som').style.display = 'none';
-      };
-
-      // Se após 3.5 segundos a câmera não abrir sozinha, exibe o botão manual
-      setTimeout(function () {
-        if (!cameraPronta) {
-          document.getElementById('aviso-topo').innerText = 'Toque no botão abaixo para liberar a câmera';
-          document.getElementById('botao-destravar').style.display = 'block';
-        }
-      }, 3500);
-    }
-
-    window.forcarInicioCamera = function () {
-      const btn = document.getElementById('botao-destravar');
-      const cena = document.getElementById('cena-ar');
-      btn.innerText = '⏳ Iniciando...';
-      btn.disabled = true;
-
-      if (cena && cena.systems && cena.systems['mindar-image-system']) {
-        try {
-          cena.systems['mindar-image-system'].start();
-        } catch (e) {
-          window.location.reload();
-        }
-      } else {
-        window.location.reload();
-      }
-    };
+    const modeloSlug = (params.get('modelo') || 'grinch').replace(/[^a-zA-Z0-9_-]/g, '');
+    const alvoIndex = Math.max(0, parseInt(params.get('alvo') || '0', 10) || 0);
+    const escalaParam = params.get('escala') || '0.8';
+    const escalaFinal = escalaParam.includes(' ') || escalaParam.includes(',')
+      ? escalaParam.replace(/,/g, ' ').trim()
+      : `${escalaParam} ${escalaParam} ${escalaParam}`;
 
     AFRAME.registerComponent('animador-glb', {
       init: function () {
         this.mixer = null;
-        this.el.addEventListener('model-loaded', function (e) {
+        this.el.addEventListener('model-loaded', (e) => {
           const model = e.detail.model;
-          const clips = model && model.animations ? model.animations : [];
-          if (clips.length > 0 && window.THREE && THREE.AnimationMixer) {
+          if (model && model.animations && model.animations.length > 0) {
             this.mixer = new THREE.AnimationMixer(model);
-            clips.forEach(function (clip) {
-              const action = this.mixer.clipAction(clip);
-              action.reset();
-              action.setLoop(THREE.LoopRepeat, Infinity);
-              action.play();
-            }.bind(this));
+            model.animations.forEach((clip) => {
+              this.mixer.clipAction(clip).play();
+            });
           }
-        }.bind(this));
+        });
       },
       tick: function (time, delta) {
-        if (this.mixer && delta) {
-          this.mixer.update(delta / 1000);
-        }
+        if (this.mixer && delta) this.mixer.update(delta / 1000);
       }
     });
 
-    AFRAME.registerComponent('controlador-chaveiro', {
+    AFRAME.registerComponent('controlador-ra', {
       init: function () {
         const aviso = document.getElementById('aviso-topo');
-        const cena = this.el;
-
-        cena.addEventListener('arReady', function () {
-          cameraPronta = true;
-          document.getElementById('botao-destravar').style.display = 'none';
-          aviso.innerText = 'Câmera pronta! Aponte para a estampa do chaveiro.';
+        this.el.addEventListener('arReady', () => {
+          aviso.innerText = 'Câmera pronta! Aponte para a estampa.';
         });
-
-        cena.addEventListener('arError', function () {
-          aviso.innerText = 'Erro ao carregar o alvo ou abrir a câmera.';
-          document.getElementById('botao-destravar').style.display = 'block';
+        this.el.addEventListener('arError', () => {
+          aviso.innerText = 'Erro ao ler targets.mind ou abrir câmera.';
         });
       }
     });
@@ -250,40 +70,68 @@
     AFRAME.registerComponent('detector-estampa', {
       init: function () {
         const aviso = document.getElementById('aviso-topo');
-        this.el.addEventListener('targetFound', function () {
-          aviso.innerText = 'Estampa reconhecida!';
+        this.el.addEventListener('targetFound', () => {
+          aviso.innerText = '✅ Estampa reconhecida!';
         });
-        this.el.addEventListener('targetLost', function () {
-          aviso.innerText = 'Aponte a câmera para a estampa do chaveiro.';
+        this.el.addEventListener('targetLost', () => {
+          aviso.innerText = 'Aponte a câmera para a estampa.';
         });
       }
-    });
-
-    window.addEventListener('DOMContentLoaded', function () {
-      // Limita a espera do config.json a 1.5s para não atrasar a criação da cena
-      const controller = new AbortController();
-      const timeoutId = setTimeout(function () { controller.abort(); }, 1500);
-
-      fetch(`./${modeloSlug}/config.json`, { cache: 'no-store', signal: controller.signal })
-        .then(function (res) {
-          clearTimeout(timeoutId);
-          return res.ok ? res.json() : {};
-        })
-        .catch(function () {
-          return {};
-        })
-        .then(function (config) {
-          criarCenaAR(config || {});
-        });
     });
   </script>
 </head>
 <body>
 
   <div id="aviso-topo">Ligando câmera...</div>
-  <button id="botao-destravar" onclick="forcarInicioCamera()">📷 Liberar Câmera</button>
-  <div id="container-cena"></div>
-  <button id="botao-som" onclick="tocarMusica()">Ativar Música</button>
+  <button id="botao-som" onclick="tocarMusica()">🔊 Ativar Música</button>
+
+  <!-- Cena escrita diretamente no HTML (sem innerHTML) para o motor de leitura conectar na hora -->
+  <a-scene
+    id="cena-ar"
+    controlador-ra
+    mindar-image="imageTargetSrc: ./grinch/targets.mind; autoStart: true; uiScanning: yes; uiLoading: no;"
+    color-space="sRGB"
+    renderer="colorManagement: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-light type="ambient" color="#ffffff" intensity="1.5"></a-light>
+    <a-light type="directional" color="#ffffff" intensity="1.5" position="1 2 3"></a-light>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    
+      <a-gltf-model
+        id="modelo-chaveiro"
+        src="./grinch/modelo.glb"
+        scale="0.8 0.8 0.8"
+        rotation="90 0 0"
+        position="0 0 0"
+        animador-glb>
+      </a-gltf-model>
+    
+  </a-scene>
+
+  <script>
+    // Ajusta dinamicamente caso você passe outro ?modelo= na URL
+    const cena = document.getElementById('cena-ar');
+    const alvoEl = document.getElementById('alvo-chaveiro');
+    const modeloEl = document.getElementById('modelo-chaveiro');
+
+    if (modeloSlug !== 'grinch') {
+      cena.setAttribute('mindar-image', `imageTargetSrc: ./${modeloSlug}/targets.mind; autoStart: true; uiScanning: yes; uiLoading: no;`);
+      modeloEl.setAttribute('src', `./${modeloSlug}/modelo.glb`);
+    }
+    alvoEl.setAttribute('mindar-image-target', `targetIndex: ${alvoIndex}`);
+    modeloEl.setAttribute('scale', escalaFinal);
+
+    const musica = new Audio(`./${modeloSlug}/musica.mp3`);
+    function tocarMusica() {
+      musica.loop = true;
+      musica.play().catch(() => {});
+      document.getElementById('botao-som').style.display = 'none';
+    }
+  </script>
 
 </body>
 </html>
